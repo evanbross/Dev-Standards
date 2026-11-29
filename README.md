@@ -1,99 +1,111 @@
 # Dev Standards
 
-Shared coding standards for all AI coding assistants across all projects.
+The engineering rulebook my AI coding agents (Claude Code, Codex, Gemini, Qwen) work
+under, shared by all of my projects.
+
+AI agents write code quickly, but they fail in predictable ways: mocked databases that
+hide broken queries, stub handlers left in place, hooks placed after an early return,
+OAuth flows started from a background request, encoding damage in generated files.
+Each rule here records a failure mode I've seen, written as a precise, reviewable
+instruction, often with a wrong and a right example. Every project loads the rules for
+its stack at the start of each session, and AI code reviews check the work against
+them.
 
 ---
 
-## Structure
+## How projects use it
 
-Standards are split by concern so each project only loads the files relevant to its stack.
-Each AI assistant has its own file that lists which standards apply and adds AI-specific behavior rules.
+This repo is checked out next to each project, and each project's `CLAUDE.md` (or
+`AGENTS.md` for Codex) pulls in only the files for its stack:
+
+```
+@../Dev-Standards/COMMON_CODING_STANDARDS.md
+@../Dev-Standards/PYTHON_STANDARDS.md
+@../Dev-Standards/FLASK_STANDARDS.md
+@../Dev-Standards/REACT_STANDARDS.md
+@../Dev-Standards/TESTING_STANDARDS.md
+```
+
+A Python-only backend never loads React rules, so the agent's context stays focused.
+[CLAUDE.md](CLAUDE.md) also has the agent check each project's includes when a session
+starts and add any that are missing for the stack.
+
+The work loop is:
+
+1. **Write.** The agent writes code with the relevant standards loaded.
+2. **Self-check.** The agent flags any violations it can see in its own changes.
+3. **Review.** A second AI runs a full-project review using
+   [prompts/code-review-comprehensive.prompt](prompts/code-review-comprehensive.prompt),
+   and the findings are triaged into a remediation plan.
+4. **Capture.** New failure modes become new rules here.
+
+---
+
+## What's in it
 
 ### Universal
 
 | File | Contents |
 |------|----------|
-| `COMMON_CODING_STANDARDS.md` | Session startup, SOLID/security, dependency tracking, **AI attribution rule (single source of truth)** |
+| `COMMON_CODING_STANDARDS.md` | Session startup and context health, SOLID and security, git workflow, logging, dependency tracking, single source of truth, cross-boundary contracts, event-driven design over polling, timeouts and retries, file headers, **AI attribution** (the single source of truth) |
 
-### By Language / Framework
-
-| File | Contents |
-|------|----------|
-| `PYTHON_STANDARDS.md` | Imports, naming, datetime, exceptions, service layer log-and-re-raise, stubs, dead code, transactions, upserts |
-| `FASTAPI_STANDARDS.md` | FastAPI/OpenAPI completeness, SQLAlchemy 2.x, async rules |
-| `REACT_STANDARDS.md` | TypeScript, React hooks, JSX, StrictMode, React Native / mobile |
-| `DATABASE_STANDARDS.md` | Repository pattern, database abstraction, Alembic migrations, GeoAlchemy2 |
-| `TESTING_STANDARDS.md` | Integration test DB, fixture schema accuracy, fresh-schema requirement |
-| `INFRASTRUCTURE_STANDARDS.md` | Dockerfiles, CI platform selection, plan file layout |
-| `GOOGLE_CODING_STANDARDS.md` | Google Sheets/Drive/Gmail/Workspace APIs — auth, HttpError, dynamic ranges, fields, colors, scopes |
-| `WINDOWS_STANDARDS.md` | Line endings (CRLF), pywin32 services, NSSM |
-| `JAVA_CODING_STANDARDS.md` | Java projects |
-
-### By AI Assistant
+### By language / framework
 
 | File | Contents |
 |------|----------|
-| `CLAUDE.md` | Claude Code preferences, response style, project profiles |
-| `CODEX_CODING_STANDARDS.md` | Codex behavior rules, observed failure modes, risk checklist |
-| `GEMINI_SESSION_STANDARDS.md` | Gemini behavior rules, observed failure modes |
-| `QWEN_CODING_STANDARDS.md` | Qwen behavior rules (failure modes added as observed) |
+| `PYTHON_STANDARDS.md` | Imports, naming, datetimes, Pydantic validation, exceptions, SSRF protection, service-layer log-and-re-raise, stubs, dead code, transactions, upserts |
+| `FLASK_STANDARDS.md` | Blueprint structure, `url_prefix` at registration, shared helpers, CORS vs. CSRF |
+| `FASTAPI_STANDARDS.md` | OpenAPI completeness, SQLAlchemy 2.x, async rules |
+| `DATABASE_STANDARDS.md` | Connection lifecycle, repository pattern, Alembic migrations, GeoAlchemy2 |
+| `JAVASCRIPT_TYPESCRIPT_STANDARDS.md` | TypeScript, declaration order, checking `res.ok`, input validation |
+| `REACT_STANDARDS.md` | Hook order, StrictMode side effects, timers, stale async responses, TanStack Query, React Native |
+| `TESTING_STANDARDS.md` | pytest, targeted runs vs. the full suite, no mocked databases, fixtures that match real schemas, fresh-schema tests, fakes kept in sync |
+| `INFRASTRUCTURE_STANDARDS.md` | Dockerfiles, CI config, plan file layout, dependency and image provenance, frozen installs |
+| `GOOGLE_CODING_STANDARDS.md` | Google Workspace APIs: auth, HttpError handling, ranges, `fields`, scopes |
+| `WINDOWS_STANDARDS.md` | Line endings, pywin32 services, NSSM |
+| `JAVA_CODING_STANDARDS.md` | Java naming, nullability, immutability, exceptions, threads, modern idioms |
+
+### By AI assistant
+
+| File | Contents |
+|------|----------|
+| `CLAUDE.md` | Claude Code preferences: response style, session startup, proactive review, project `CLAUDE.md` propagation |
+| `CODEX_SESSION_RULES.md` | Codex's always-on rules (stable `G` numbers), read at session start |
+| `CODEX_REVIEW_CHECKLIST.md` | Codex's pre-hand-off checklist and observed Codex failure patterns |
+| `CODEX_CODING_STANDARDS.md` | Compatibility pointer for older `AGENTS.md` profiles |
+| `GEMINI_SESSION_STANDARDS.md` | Gemini behavior rules and observed failure modes |
+| `QWEN_CODING_STANDARDS.md` | Qwen behavior rules |
+
+### Supporting files
+
+| Path | Contents |
+|------|----------|
+| `prompts/` | The reusable full-project code-review prompt |
+| `Headers/` | Standard copyright/license file headers per language |
+| `settings.json` | Shared Claude Code settings (permissions, status line) |
+| `Attic/` | Retired files, kept for reference |
 
 ---
 
-## Project Profiles
+## Conventions
 
-Each project's `AGENTS.md` (or equivalent agent config) lists which standards files apply.
-This keeps AI prompts focused — a Python-only backend doesn't load React rules.
+- **Rule numbers are stable.** Never renumber; append new rules. Review findings cite
+  rules by number, so a number has to mean the same thing forever.
+- **One home per rule.** Universal rules live only in `COMMON_CODING_STANDARDS.md`.
+  AI-specific files point to them by section and never copy them. AI attribution is
+  the standard example: every assistant file has a one-line pointer to it.
+- **AI attribution.** Agents mark what they wrote with `# ai:` comments in the code and
+  `AI-Model:` trailers in git commits, so you can always tell what an AI wrote, both
+  in review and through `git blame`.
 
-**Example — Full-stack app:**
-```
-COMMON_CODING_STANDARDS.md
-PYTHON_STANDARDS.md
-FASTAPI_STANDARDS.md
-DATABASE_STANDARDS.md
-REACT_STANDARDS.md
-TESTING_STANDARDS.md
-INFRASTRUCTURE_STANDARDS.md
-```
+### Adding a rule
+1. Add it to the file for its language, framework or concern.
+2. If it's a failure mode of one particular assistant, put it in that assistant's file
+   instead.
+3. If it applies everywhere, put it in `COMMON_CODING_STANDARDS.md`.
 
-**Example — Python app with Google Sheets integration:**
-```
-COMMON_CODING_STANDARDS.md
-PYTHON_STANDARDS.md
-DATABASE_STANDARDS.md
-REACT_STANDARDS.md
-GOOGLE_CODING_STANDARDS.md
-TESTING_STANDARDS.md
-```
-
-**Example — Windows automation script:**
-```
-COMMON_CODING_STANDARDS.md
-PYTHON_STANDARDS.md
-WINDOWS_STANDARDS.md
-```
-
----
-
-## Adding Rules
-
-1. Add the rule to the appropriate standards file.
-2. If it's AI-specific (a failure mode or behavior pattern unique to one assistant), add it to that assistant's file instead.
-3. If it's truly universal, add it to `COMMON_CODING_STANDARDS.md`.
-4. Do not renumber existing rules — numbers are stable review references.
-
-**Never duplicate a rule from `COMMON_CODING_STANDARDS.md` into an AI-specific file.**
-AI-specific files should reference COMMON rules by name/section, not copy them.
-The AI attribution rule is a specific example: it lives only in `COMMON_CODING_STANDARDS.md`
-§ AI Attribution. Every AI-specific file has a one-line pointer to it; updating
-COMMON automatically applies to all assistants.
-
----
-
-## Adding a New AI Assistant
-
-1. Create `<AI>_SESSION_RULES.md` (or equivalent) in this directory.
-2. Include the standard boilerplate at minimum:
+### Adding an AI assistant
+1. Create `<AI>_SESSION_RULES.md` with at least this boilerplate:
 
 ```markdown
 # <AI Name> Coding Standards
@@ -116,5 +128,5 @@ project's agent config before making any changes.
 *No failure modes observed yet. Add entries here as patterns emerge.*
 ```
 
-3. Add the file to the "By AI Assistant" table in this README.
-4. Reference it in each project's `AGENTS.md` that will use this assistant.
+2. Add the file to the "By AI assistant" table above.
+3. Reference it in the `AGENTS.md` of each project that uses that assistant.
