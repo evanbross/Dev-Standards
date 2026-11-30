@@ -319,7 +319,11 @@ Every new source file must begin with the copyright/license header for its langu
 | Java                    | `Headers/FileHeader_Java.txt`   |
 | HTML                    | `Headers/FileHeader_HTML.txt`   |
 | Markdown                | `Headers/FileHeader.MD.txt`     |
-| AI prompts              | `Headers/FileHeader_Prompt.txt` |
+
+AI prompt files (`.prompt`) get no header: their whole text is sent to the model as the
+instruction, so a copyright block would only add noise to it. JSON files get none either, because
+JSON has no comment syntax. To add headers to every file in an existing project at once, give an
+agent the instructions in `Headers/FileHeader_Prompt.txt`.
 
 The default templates above don't contain the license terms themselves. They carry
 `SPDX-License-Identifier: PolyForm-Strict-1.0.0` and point to the project's root `LICENSE` file,
