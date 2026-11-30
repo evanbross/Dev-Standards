@@ -130,3 +130,10 @@ project's agent config before making any changes.
 
 2. Add the file to the "By AI assistant" table above.
 3. Reference it in the `AGENTS.md` of each project that uses that assistant.
+
+---
+
+## License
+
+Source-available under the [PolyForm Strict License 1.0.0](LICENSE). Copyright © 2026
+ZombieTech LLC.
