@@ -72,10 +72,20 @@ package-manifest scan lists them, but they carry the same supply-chain risk.
 
 ## Lockfile Freshness Is Not the Same as a Frozen Install
 
-A `--frozen` (uv) / `--locked`-style install flag skips dependency resolution and installs
-exactly what the lockfile says — it does not verify the lockfile is still consistent with
-the manifest (`pyproject.toml`, `package.json`). A pipeline comment or job name that
-implies "`--frozen` validates the lock is fresh" is wrong and will hide a stale lockfile
-from review. Freshness is a separate check (e.g. `uv lock --check`, or `npm ci`, which
-does fail on a `package.json`/`package-lock.json` mismatch) — run that explicitly where
-freshness matters to the pipeline; don't rely on a frozen-install flag to provide it.
+uv's `--frozen` and `--locked` both skip dependency resolution and install exactly what
+the lockfile says, but they differ on the one thing that matters for CI: whether a
+lockfile that no longer matches the manifest (`pyproject.toml`) gets caught.
+
+| Flag | Fails if the lockfile is out of date with the manifest? |
+| --- | --- |
+| `--frozen` | No — installs from the lockfile as-is, never checking it against `pyproject.toml`. |
+| `--locked` | Yes — refuses to install if resolving would change the lockfile. |
+
+A pipeline comment or job name that calls `--frozen` a freshness check, or describes it as
+failing on a stale lockfile, is wrong and will hide a real drift from review — that
+behavior belongs to `--locked` (or the equivalent explicit `uv lock --check`), not
+`--frozen`. For npm, `npm ci` already behaves like `--locked`: it fails on a
+`package.json`/`package-lock.json` mismatch, so there is no npm equivalent of uv's more
+permissive `--frozen`. Pick `--locked` wherever the pipeline needs that freshness
+guarantee; use `--frozen` only where resolution speed matters more than catching drift
+(e.g. a job that already ran `--locked` or `uv lock --check` earlier in the same pipeline).

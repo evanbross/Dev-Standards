@@ -84,3 +84,49 @@ if (!Number.isFinite(days) || days < 1) {
 
 Always write `window.confirm(...)`, never bare `confirm(...)`. The qualified form is
 unambiguous to linters and consistent with how all other global browser APIs are called.
+
+---
+
+## Claim a Shared Guard Before the First `await`, Not After
+
+The same race `REACT_STANDARDS.md`'s "Guard Async Completions By Request Identity" rule
+guards against in components also hits plain module-level state outside React — a
+service worker or background script's in-flight-request flag, a reconnect guard, any
+`let`/module variable two callbacks can both read before either one's `await` resumes.
+JavaScript only yields at an `await` (or similar suspension point); every synchronous
+statement before the first one in a function runs to completion before any other queued
+callback gets a turn. A guard that reads a flag, `await`s something, and only then writes
+the flag back true has a window — two overlapping callers (an alarm tick and a pending
+timer, two message handlers) can each pass the read before either one's `await` resumes,
+and both proceed:
+
+```js
+// Wrong — both overlapping callers can pass this check before either one's
+// await resumes, since neither has set the flag yet:
+async function connect() {
+  if (connecting) return;
+  const state = await chrome.storage.session.get("backoff"); // suspends here
+  if (state.backoff) return;
+  connecting = true;
+  try { await openSocket(); } finally { connecting = false; }
+}
+
+// Correct — the flag is claimed synchronously, before the first await, so a
+// second overlapping call sees it already true:
+async function connect() {
+  if (connecting) return;
+  connecting = true;
+  try {
+    const state = await chrome.storage.session.get("backoff");
+    if (state.backoff) return;
+    await openSocket();
+  } finally {
+    connecting = false;
+  }
+}
+```
+
+As in the React rule, ownership belongs to whichever call *claimed the guard* first, not
+whichever happens to finish first — put every synchronous read-and-set of the shared flag
+before the function's first `await`, and release it in a `finally` so an early return or a
+thrown error can't leave it stuck true.

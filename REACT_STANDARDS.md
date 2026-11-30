@@ -131,7 +131,10 @@ that the request is still the one the caller cares about before writing state �
 **both the success path and the error path**, not only in a `finally` that clears a
 loading flag. When two requests for the same logical resource can be in flight at once (a
 revision bump re-fetching while an older fetch is still pending, a rapid double-click),
-the one that resolves later should win, regardless of which one resolves last:
+ownership belongs to whichever request was *started* most recently, not whichever happens
+to *resolve* last — network timing can resolve an older request after a newer one, so
+comparing identity (which request is still current) is the only reliable check; comparing
+resolution order is not:
 
 ```js
 const request = fetch(url).then(/* ... */);
@@ -150,6 +153,11 @@ request
 A check that only guards the loading-flag cleanup (e.g. in a shared `finally`) does not
 protect `setData`/`setError` themselves — add the identity check at each state-writing
 call site.
+
+The same race hits non-React code too — a service worker or background script's
+module-level connection/in-flight guard has the identical shape, just without a ref. See
+`JAVASCRIPT_TYPESCRIPT_STANDARDS.md`'s "Claim a Shared Guard Before the First `await`,
+Not After".
 
 ---
 
