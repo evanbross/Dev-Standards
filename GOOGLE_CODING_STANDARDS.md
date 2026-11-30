@@ -1,3 +1,12 @@
+<!--
+  Copyright (c) 2026 ZombieTech LLC. All rights reserved.
+
+  SPDX-License-Identifier: PolyForm-Strict-1.0.0
+  See LICENSE in the project root for the full terms.
+
+  Licensing inquiries: license@zombietech.biz
+-->
+
 # Google API Coding Standards
 
 Rules for projects that use Google Sheets, Docs, Drive, Photos, or related Google Workspace APIs.

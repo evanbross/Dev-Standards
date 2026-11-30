@@ -1,3 +1,12 @@
+<!--
+  Copyright (c) 2026 ZombieTech LLC. All rights reserved.
+
+  SPDX-License-Identifier: PolyForm-Strict-1.0.0
+  See LICENSE in the project root for the full terms.
+
+  Licensing inquiries: license@zombietech.biz
+-->
+
 # JavaScript / TypeScript Standards
 
 Rules for all JavaScript and TypeScript code — Node scripts, browser extensions,

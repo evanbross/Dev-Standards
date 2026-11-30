@@ -1,3 +1,12 @@
+<!--
+  Copyright (c) 2026 ZombieTech LLC. All rights reserved.
+
+  SPDX-License-Identifier: PolyForm-Strict-1.0.0
+  See LICENSE in the project root for the full terms.
+
+  Licensing inquiries: license@zombietech.biz
+-->
+
 # Database Standards
 
 Rules for data access layers, migrations, and spatial data. Read `COMMON_CODING_STANDARDS.md` first.
