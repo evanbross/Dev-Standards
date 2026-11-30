@@ -318,6 +318,7 @@ Every new source file must begin with the copyright/license header for its langu
 | JavaScript / TypeScript | `Headers/FileHeader_JS.txt`     |
 | Java                    | `Headers/FileHeader_Java.txt`   |
 | HTML                    | `Headers/FileHeader_HTML.txt`   |
+| Markdown                | `Headers/FileHeader.MD.txt`     |
 | AI prompts              | `Headers/FileHeader_Prompt.txt` |
 
 The default templates above don't contain the license terms themselves. They carry
