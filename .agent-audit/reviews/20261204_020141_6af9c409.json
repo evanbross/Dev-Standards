@@ -1,0 +1,21 @@
+{
+  "head_sha": "6af9c409faeff894566654625d053166c4c7e4ca",
+  "diff_target": "8a1e2c20ea3e95cfe9d4c11824be7e38cfc2739a..6af9c409faeff894566654625d053166c4c7e4ca",
+  "findings": [
+    {
+      "severity": "medium",
+      "file": ".agent-audit/state.json",
+      "line": 2,
+      "issue": "Publishing an audit record makes the next scheduled run audit its own output.",
+      "rationale": "The audit runner compares the remote branch tip with `last_reviewed_sha` and proceeds whenever the commit range is nonempty. This commit advances the remote tip while recording its parent as the watermark. Even with no source changes, the next run sees this audit-only commit and publishes another one, repeating the cycle on every scheduled run. Skip ranges whose changes are confined to `.agent-audit/`."
+    },
+    {
+      "severity": "medium",
+      "file": ".agent-audit/reviews/20261204_010814_8a1e2c20.json",
+      "line": 41,
+      "issue": "The audit record marks four findings as fixed before the fixes land.",
+      "rationale": "The reviewed commit adds only audit metadata, while the summary labels four items as fixed. For example, `DATABASE_STANDARDS.md` at this commit still has the unguarded batch loop that the summary says was wrapped in per-job exception handling. Readers of the committed audit history can treat unresolved findings as closed. Record these fixes as proposed until the corresponding changes land."
+    }
+  ],
+  "summary": "Automated audit fixes (no summary returned).\n\n_Note: triage agent stopped early (error_max_turns); review this diff carefully._"
+}
