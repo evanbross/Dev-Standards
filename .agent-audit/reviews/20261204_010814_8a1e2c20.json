@@ -1,0 +1,42 @@
+{
+  "head_sha": "8a1e2c20ea3e95cfe9d4c11824be7e38cfc2739a",
+  "diff_target": "8a1e2c20ea3e95cfe9d4c11824be7e38cfc2739a~15..8a1e2c20ea3e95cfe9d4c11824be7e38cfc2739a",
+  "findings": [
+    {
+      "severity": "medium",
+      "file": "COMMON_CODING_STANDARDS.md",
+      "line": 62,
+      "issue": "Automatic remote branch deletion can discard commits pushed during the merge.",
+      "rationale": "The rule checks the local branch before merging and later deletes the remote branch by name. If someone pushes another commit after that check, the deletion can remove the only branch pointing to work that never reached main. Make deletion conditional on the remote tip still matching the exact commit reviewed and merged."
+    },
+    {
+      "severity": "medium",
+      "file": "DATABASE_STANDARDS.md",
+      "line": 69,
+      "issue": "One failed scan leaves the rest of the batch claimed and unprocessed.",
+      "rationale": "The example commits claims for up to 20 jobs before processing them. If the first scrape or outcome write raises, the loop exits and every later job remains claimed without being attempted. A worker that selects only pending jobs will skip them until reconciliation releases their claims. Handle failures per job or claim jobs individually."
+    },
+    {
+      "severity": "medium",
+      "file": "TESTING_STANDARDS.md",
+      "line": 183,
+      "issue": "The migration test rule requires the wrong role for deployments with separate migration and runtime credentials.",
+      "rationale": "A least-privilege runtime role may correctly lack permission to create or alter tables because production migrations run under a dedicated role. Running migrations as the runtime role fails on valid deployments and can encourage granting the application unnecessary DDL privileges. Run migrations with the deployed migration role, then exercise the resulting schema with the runtime role to catch missing grants."
+    },
+    {
+      "severity": "medium",
+      "file": "COMMON_CODING_STANDARDS.md",
+      "line": 326,
+      "issue": "The newly recommended bulk header prompt can remove functional file directives.",
+      "rationale": "The linked prompt instructs the agent to replace any leading comment block. Applied to a Python file with a source-encoding declaration in that block, this can delete the declaration or move it below the first two lines. Python can then reject the file when it encounters non-UTF-8 source bytes. The prompt should replace only existing license text and preserve functional directives in their required positions."
+    },
+    {
+      "severity": "low",
+      "file": "settings.json",
+      "line": 45,
+      "issue": "The shared settings enable a status line whose script is missing from a clean checkout.",
+      "rationale": "The command points to `~/.claude/context-bar-statusline.js`, which the repo neither ships nor documents how to install. Applying the shared settings on a machine without that private script leaves the status line unable to start."
+    }
+  ],
+  "summary": "## Summary\n\nAll 5 findings verified against actual file content \u2014 none were false positives. This repo is documentation/config only (no app code, no test runner), so \"run the test suite\" doesn't apply; fixes were prose/config edits, verified by re-reading the changed sections.\n\n### Fixed (medium)\n\n- **`COMMON_CODING_STANDARDS.md` \u2014 branch-deletion race.** The rule checked authorship only before merging, then deleted the remote branch by name later. Added a requirement to re-fetch and confirm the remote tip still matches the merged commit *immediately before deleting*, and to stop and ask if it moved.\n- **`DATABASE_STANDARDS.md` \u2014 batch claim example.** The `for job in candidates` loop had no per-job error handling, so one failing `scrape()`/outcome write would propagate out of `_run_scan` and leave every later job in the batch claimed-but-never-attempted. Wrapped each iteration in `try/except` with a `continue`, and added a sentence explaining why failures must be isolated per job.\n- **`TESTING_STANDARDS.md` \u2014 migration test role.** The rule required running *migrations themselves* under the app's least-privilege runtime role, which fails on legitimate deployments that use a dedicated migration role (and encourages over-granting DDL to the app). Reworded: apply migrations with the production migration role, then exercise the resulting schema with the runtime role to catch missing grants.\n- **`Headers/FileHeader_Prompt.txt` \u2014 header rewrite can eat PEP 263 encoding declarations.** The Python rule only protected a leading shebang; a `# -*- coding: ... -*-` line could get swallowed by \"replace the existing comment block\" or pushed off line 1/2, which Python then rejects. Updated the rule to preserve both shebang and encoding declaration in place, and narrowed \"replace existing comment block\" to mean license/copyright text specifically, not functional directives.\n\n### Verified but not fixed (low severity, out of scope per task instructions)\n\n- **`settings.json` \u2014 missing `context-bar-statusline.js`.** Confirmed: `README.md` describes `settings.json` as shared/applied settings, and the script it points to isn't shipped or documented anywhere in the repo, so a clean checkout gets a non-starting status line. Flagged as legitimate but left as-is since the task scoped fixes to high/medium severity."
+}
