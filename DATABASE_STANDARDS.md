@@ -67,9 +67,19 @@ def _run_scan() -> None:
         repos["conn"].close()
 
     for job in candidates:
-        result = scrape(job["url"])          # slow external I/O — no connection held here
-        _record_scan_outcome(job["id"], result)  # reopens a connection only to write the outcome
+        try:
+            result = scrape(job["url"])      # slow external I/O — no connection held here
+            _record_scan_outcome(job["id"], result)  # reopens a connection only to write the outcome
+        except Exception:
+            logger.exception("Scan failed for job %s", job["id"])
+            continue  # one job's failure must not strand the rest of the claimed batch
 ```
+
+Handle failures **per job**, not around the whole loop. A `try` around only the claim step
+means an exception from the first job's scrape or outcome write propagates out of
+`_run_scan`, leaving every later candidate in the batch claimed and never attempted — a
+worker that only selects pending jobs will skip all of them until a reconciliation pass
+releases the claims. Catching per job lets the rest of the batch proceed.
 
 Do NOT rely on the happy path to close the connection, and do NOT import or call
 a private `_get_repos` function from route handlers — it bypasses the lifecycle guarantee.

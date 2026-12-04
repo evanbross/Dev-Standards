@@ -2,11 +2,15 @@ Add the copyright header to all source files in this project using the following
 
   - .java files — use ..\Dev-Standards\Headers\FileHeader_Java.txt, placed above the package statement
   - .js, .ts, and .css files — use ..\Dev-Standards\Headers\FileHeader_JS.txt, placed at the very top of the file
-  - .py files — use ..\Dev-Standards\Headers\FileHeader_Python.txt; if the file begins with a shebang line
-    (#!/usr/bin/env python3 or similar), keep the shebang as line 1 and place the header immediately
-    after it; otherwise place it at the very top
+  - .py files — use ..\Dev-Standards\Headers\FileHeader_Python.txt; keep any leading shebang line
+    (#!/usr/bin/env python3 or similar) and any PEP 263 source-encoding declaration
+    (# -*- coding: ... -*-) exactly as they are, on line 1 and/or line 2 — Python only recognizes an
+    encoding declaration on one of those two lines — and insert the header immediately after them;
+    otherwise place it at the very top
   - .html files — use ..\Dev-Standards\Headers\FileHeader_HTML.txt, placed above <!DOCTYPE html>
   - .md files — use ..\Dev-Standards\Headers\FileHeader.MD.txt, placed at the very top of the file
 
-If a file already has a comment block at the top, replace it with the appropriate header rather than
-adding a second one. Do not modify any other content in any file.
+If a file already has a license/copyright comment block at the top, replace it with the appropriate
+header rather than adding a second one. Never remove or relocate a shebang or encoding declaration to
+do this — those are functional directives, not license text, and moving an encoding declaration off
+line 1/2 can make Python reject the file. Do not modify any other content in any file.

@@ -179,7 +179,13 @@ the process exits, after the DB write commits but before the side effect complet
 ### Migrations: Empty Init and a Representative Upgrade
 
 A migration test suite must cover both: initializing a fresh, empty schema, **and**
-upgrading from a representative prior-version schema populated with data. Run both using
-the same database role the running application actually connects as — not a superuser —
-so a privilege gap (missing grant on a new table/sequence) surfaces in the test instead of
-in production.
+upgrading from a representative prior-version schema populated with data. Apply the
+migrations themselves with whatever role production actually uses to run them — a
+dedicated migration role if the deployment has one, not a superuser used only for test
+convenience. Then exercise the resulting schema (the queries and writes the application
+performs) using the actual runtime role the app connects with, so a privilege gap
+(missing grant on a new table/sequence) surfaces in the test instead of in production.
+Don't run the migrations themselves under the runtime role: a least-privilege runtime
+role correctly lacks DDL permissions when production migrations run under a separate
+role, so forcing migrations through it fails valid deployments and pressures you into
+granting the application unnecessary CREATE/ALTER privileges.

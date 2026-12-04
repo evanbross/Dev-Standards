@@ -64,7 +64,11 @@ When modifying code, follow established best practices for the language and fram
   AI-generated, and nobody edited it by hand. If any commit has a human author or
   hand edits, or the user said to keep the branch, ask before deleting it. Check
   authorship with `git log main..<branch>` before merging, so the evidence is
-  still on the branch.
+  still on the branch. Immediately before deleting the remote branch — not just before
+  merging — re-fetch and confirm its tip still matches the commit that was actually
+  merged. If it has moved (someone pushed another commit during the merge window), stop
+  and ask instead of deleting: that new commit's authorship hasn't been checked, and
+  deleting the branch would discard the only ref pointing to it.
 - **Push to the remote immediately after every commit**, on any branch — not just `main`. Use `git push -u origin <branch>` the first time a new branch is pushed so it tracks upstream. If the push fails (e.g. no SSH agent in the terminal), report the failure clearly and tell the user to push manually (e.g. `! git push` in Claude Code, or via TortoiseGit) rather than silently leaving commits unpushed.
 
 ---
