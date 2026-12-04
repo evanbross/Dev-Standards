@@ -89,3 +89,24 @@ behavior belongs to `--locked` (or the equivalent explicit `uv lock --check`), n
 permissive `--frozen`. Pick `--locked` wherever the pipeline needs that freshness
 guarantee; use `--frozen` only where resolution speed matters more than catching drift
 (e.g. a job that already ran `--locked` or `uv lock --check` earlier in the same pipeline).
+
+---
+
+## A Bot That Commits Back to the Repo It Watches Must Exclude Its Own Commits
+
+Any scheduled or triggered automation that decides whether to run by diffing the current
+branch tip against a watermark (a `last_reviewed_sha`, a `last_run_at`), and that also
+commits its own output back to that same repo (audit logs, generated reports, lockfile
+snapshots), will re-trigger itself forever unless it special-cases its own commits:
+
+1. The bot runs, finds new commits since the watermark, and does its work.
+2. It commits the output and advances the watermark — but the watermark it records is
+   the commit *before* its own output commit, not after.
+3. The next trigger diffs the branch tip (now including the bot's own commit) against
+   that watermark, sees a nonempty range, and runs again — on a diff containing nothing
+   but its own previous output.
+
+This produces an infinite chain of bot commits with no new source change behind any of
+them. Before treating a commit range as "work to do," filter out commits whose changes
+are confined to the bot's own output path(s), and skip the run (without advancing the
+watermark past real work) when nothing else remains in the range.
