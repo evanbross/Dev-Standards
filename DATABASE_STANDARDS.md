@@ -117,6 +117,39 @@ storage, and search indexes included.
 
 ---
 
+## Column Naming — Prefix With the Table So Every Name Is Unique
+
+Name columns with a three-letter abbreviation of their table as a prefix (`job_status`,
+`stg_status`, `app_created_at`), so that each column name — and the class attribute, dict key, or JSON
+field that carries it — appears nowhere else in the codebase.
+
+**Why:** a bare name like `status`, `name`, `type`, or `created_at` exists on many tables
+and in unrelated code (HTTP status, task status). Searching for it, renaming it, or writing
+a refactoring script then means sorting through hundreds of hits by hand, including inside
+SQL strings where no IDE can follow it. It also hides real bugs: in JobHuntAssistant, the
+Applications Sheet read an application stage's `status` and wrote it into the job's
+`status`. The two columns meant different things, but because they had the same name the
+wrong assignment looked correct. Renaming the job column afterwards meant classifying
+roughly 400 ambiguous `status` hits by hand.
+
+**How to apply:**
+- For every new column, pick a prefix-plus-meaning name and confirm it is unused with a
+  whole-word search (`grep -rw <name>`) before creating it. If the name is taken, make it
+  more specific (`job_queue_status`, not `job_status` when `job_status` already means
+  something else).
+- The prefix is three letters (`job_`, `stg_`, `app_`). Use four only when no three-letter
+  form makes sense for the table. Keep it the same for every column of that table, and record
+  it in the table's `CREATE TABLE` comment or the schema module.
+- Foreign keys already follow this shape (`job_id` on a child table); keep that convention.
+- When an existing bare column has to be renamed anyway, rename it to the prefixed form, not
+  to another bare name.
+- Don't mass-rename an existing schema just for this; apply it to new columns and to
+  columns that are being touched for another reason.
+- With an ORM, keep the attribute name the same as the column name, so the uniqueness
+  carries through to the code.
+
+---
+
 ## Alembic / Migrations
 
 - **Migration chain**: `down_revision` must point to the current head before running
