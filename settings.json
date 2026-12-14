@@ -14,6 +14,10 @@
     ],
     "defaultMode": "auto"
   },
+  "statusLine": {
+    "type": "command",
+    "command": "node ~/.claude/context-bar-statusline.js"
+  },
   "enabledPlugins": {
     "voicemode@voicemode": false,
     "test-automator@voltagent-subagents": false
@@ -40,10 +44,6 @@
   },
   "autoUpdatesChannel": "latest",
   "tui": "fullscreen",
-  "statusLine": {
-    "type": "command",
-    "command": "node ~/.claude/context-bar-statusline.js"
-  },
   "autoMode": {
     "environment": [
       "### Org-wide",
@@ -96,5 +96,6 @@
         "SLACK_TEAM_ID": "your-team-id-here"
       }
     }
-  }
+  },
+  "model": "opusplan"
 }

@@ -183,6 +183,11 @@ more than the minimum patch. Telling the two apart:
   because the task at hand only strictly required touching one of the copies.
 
 **How to apply:**
+- Before adding or changing validation, normalization, or state-transition logic,
+  search for existing functions that implement the same rule. Compare their callers,
+  defaults, error handling, and side effects. Reuse or extract a shared helper when
+  a small set of meaningful parameters captures the differences. Keep caller-specific
+  decisions at their call sites and verify the existing contracts for each caller.
 - If a rename, bug fix, or new feature touches code that has a sibling duplicate
   elsewhere (the same fallback expression, the same allowlist, the same magic string),
   fix all of them in the same change, not just the one the task happened to touch.
