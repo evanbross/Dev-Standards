@@ -15,10 +15,81 @@ Rules for all Python projects. Read `COMMON_CODING_STANDARDS.md` first.
 
 ## Style
 
-- Always use type hints on function signatures and class attributes.
+- Always use type hints on function signatures and class attributes — see **Type Hints**
+  below for what that requires in full.
 - Prefer OOP over procedural/functional style — use classes to encapsulate related state and behavior.
 - Follow PEP 8: `snake_case` functions/variables, `PascalCase` classes, `UPPER_CASE` constants.
 - Write clear, self-documenting code; add comments only where the logic is non-obvious.
+
+---
+
+## Type Hints
+
+Treat Python as a statically typed language. The goal is the same early error detection
+a compiler gives: a wrong attribute name, a `None` that reaches a method call, or a
+mismatched argument is caught by the type checker before the code runs, not by a
+traceback in production. Annotations the checker never verifies, or that are too loose
+to reject anything, give none of that.
+
+**What must be annotated**
+- Every parameter and every return type of every function and method, including
+  `-> None`. An omitted return annotation makes the result `Any`-like to every caller.
+- Every class attribute, dataclass/Pydantic field, and module-level constant whose type
+  isn't obvious from a literal.
+- Local variables only when inference can't work it out (e.g. an empty `[]` or `{}` that
+  is filled later: `rows: list[JobRow] = []`).
+
+**Be specific; no escape hatches**
+- No bare `Any`. It switches the checker off for every value that touches it. If a
+  third-party library is genuinely untyped, confine `Any` to the one line at that
+  boundary, add a comment saying why, and convert to a concrete type right away.
+- No bare `dict`, `list`, `tuple`, `set`, or `Callable`. Parameterize them
+  (`dict[str, int]`, `Callable[[str], bool]`).
+- No `# type: ignore` without a specific rule and a reason
+  (`# pyright: ignore[reportArgumentType]  # lib stub is wrong`). Fix the type error
+  instead of suppressing it whenever you can. This is the Python counterpart of the
+  "no `@ts-ignore`" rule in `JAVASCRIPT_TYPESCRIPT_STANDARDS.md`.
+- `typing.cast` is only for a fact the checker cannot know (e.g. after a runtime check
+  the checker doesn't understand). Never use it to silence a mismatch.
+
+**Prefer structured types over loose dicts**
+- Data that has a known shape is a `dataclass` (internal), a `TypedDict` (when it must
+  stay a dict, e.g. JSON passthrough), or a Pydantic model (at a system boundary). Don't
+  pass `dict[str, Any]` around and read keys by string — a typo in the key is invisible
+  to the checker and a `KeyError` at runtime.
+- Use `Enum` or `Literal[...]` for closed sets of values instead of bare `str`. (Where
+  the authoritative set lives in the database, follow **Single Source of Truth** in
+  `COMMON_CODING_STANDARDS.md` rather than duplicating it as a `Literal`.)
+- Use `Protocol` for "anything with these methods" instead of `Any` or a concrete class
+  you don't really need.
+
+**Optional values**
+- Write `X | None`, never `Optional[X]`, and narrow it (`if x is None: ...`) before use.
+  Handling `None` explicitly at the point it can occur is the largest class of runtime
+  errors the checker removes — don't defeat it with `assert x` or `cast` just to quiet it
+  unless the invariant really is guaranteed.
+
+**Modern syntax (Python 3.10+)**
+- Built-in generics (`list[str]`, `dict[str, int]`), not `typing.List` / `typing.Dict`.
+- `X | Y` unions, not `typing.Union`.
+- `Self`, `TypeAlias`/`type X = ...`, `override`, and `Final` where they apply.
+
+**The checker is part of the build**
+- Run a static type checker (pyright or mypy — whichever the project configures) and keep
+  it at zero errors. A type error is a failing check, not a warning to read past.
+- New code should be written to pass in at least the checker's `standard` mode; don't
+  add new code that would only pass in `off` or a looser mode than the project uses.
+- Wire the checker into both the local pre-push gate and CI so it can't regress silently.
+- Re-run it after a refactor that moves or renames types. It, not the test suite, is what
+  finds a call site that still passes the old shape.
+- A checker only helps in files it covers: when adding a new top-level package or
+  directory, add it to the checker's `include` list.
+
+**Why:** annotations the checker enforces turn a whole category of runtime failures —
+wrong field names, unhandled `None`, wrong argument shapes after a refactor — into
+errors found in seconds at the editor or CI, instead of by a user hitting that code
+path. Loose hints (`Any`, bare `dict`, unchecked ignores) look like coverage but provide
+none.
 
 ---
 
