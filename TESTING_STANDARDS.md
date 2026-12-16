@@ -140,6 +140,22 @@ reached, producing a misleading test failure.
 arguments), any fake that substitutes for it must accept those arguments. The minimal
 fix is `def __init__(self, *args, **kwargs): pass` when the fake doesn't use them.
 
+**Typed-row fakes:** When a repository returns typed row objects (dataclasses) instead
+of dicts, its fakes must return the same row class, built through a shared factory in
+the test helpers, not a dict. A dict-returning fake in an untyped fake-repos dict passes
+the type checker and fails only at runtime with `AttributeError`, so only the full suite
+finds the ones you missed. Search for `def get`/`def list` on every fake of a converted
+repository.
+
+**Partial stubs vs. a typed `Repositories` parameter:** A test that hands a function a
+dict of two or three stub repos does not satisfy a parameter typed as the full
+`Repositories` mapping. Don't fix that by loosening the production signature to
+`Mapping[str, Any]`: an `Any` value type switches off the type checker for every row
+read inside the function, and a leftover dict-style access (`row.get("content")`)
+survives until a test happens to hit it. Keep the production parameter strict and, in
+the test, `cast("Repositories", {...})` the stub dict, with a comment saying which repos
+the function actually reads.
+
 **Checklist when changing a route:**
 1. If you add `repos["x"]` to a route, grep test files for the route's blueprint name
    and add `"x"` to every matching fake repos dict.
