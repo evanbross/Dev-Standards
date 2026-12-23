@@ -47,7 +47,7 @@ is authoritative.
 
 Local/path dependencies (an editable install from a sibling repo, a vendored package)
 and container base images belong in the same dependency inventory as registry packages —
-see `COMMON_CODING_STANDARDS.md` § Dependency Tracking. They're easy to forget because no
+see `COMMON_RELEASE_STANDARDS.md` § Dependency Tracking. They're easy to forget because no
 package-manifest scan lists them, but they carry the same supply-chain risk.
 
 - **Pin a local path dependency's source** to a specific revision (git SHA or tag) or

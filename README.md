@@ -56,7 +56,10 @@ The work loop is:
 
 | File | Contents |
 |------|----------|
-| `COMMON_CODING_STANDARDS.md` | Session startup and context health, SOLID and security, git workflow, logging, dependency tracking, single source of truth, cross-boundary contracts, event-driven design over polling, timeouts and retries, file headers, **AI attribution** (the single source of truth) |
+| `COMMON_CODING_STANDARDS.md` | Session startup and context health, SOLID and security, git workflow, not cutting corners, single source of truth, cross-boundary contracts, **AI attribution** (the single source of truth) |
+| `COMMON_RUNTIME_STANDARDS.md` | Event-driven design, logging, auto-selected values, timeouts and retries |
+| `COMMON_RELEASE_STANDARDS.md` | Version bumps, dependency tracking |
+| `Headers/README.md` | File header templates and rules |
 
 ### By language / framework
 
@@ -100,7 +103,7 @@ The work loop is:
 
 - **Rule numbers are stable.** Never renumber; append new rules. Review findings cite
   rules by number, so a number has to mean the same thing forever.
-- **One home per rule.** Universal rules live only in `COMMON_CODING_STANDARDS.md`.
+- **One home per rule.** Universal rules live only in `COMMON_CODING_STANDARDS.md` and the files it points to.
   AI-specific files point to them by section and never copy them. AI attribution is
   the standard example: every assistant file has a one-line pointer to it.
 - **AI attribution.** Agents mark what they wrote with `# ai:` comments in the code and

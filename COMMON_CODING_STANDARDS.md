@@ -69,100 +69,6 @@ When modifying code, follow established best practices for the language and fram
 
 ---
 
-## Always Bump the Version Before Handing Over a New Build
-
-Any project that ships a versioned, installable artifact — a browser extension
-(`manifest.json`), an npm/PyPI package, a desktop app build, a mobile app — must have
-its version number bumped before telling the user to reload, reinstall, or redownload
-it. Never hand over install/reload instructions for a change that didn't also bump the
-version field.
-
-**How to apply:**
-- Before telling the user to reload/reinstall/redownload, check whether the version
-  field changed in the same diff; if it didn't, bump it first.
-- Match the bump granularity already established in that project (e.g. patch for a bug
-  fix, minor for a new capability) — check recent commit history for the pattern
-  instead of guessing.
-- Bump it in the same commit as the behavior change when that commit hasn't been pushed
-  yet; otherwise a small follow-up commit is fine, but the bump must exist before the
-  user is told to install the new version.
-
-**Why:** the version number is the only cheap, visible way to confirm after
-reinstalling that the new code actually took effect. Without a bump, "reload the
-extension" and "it still says 1.38.2" are indistinguishable from the fix never having
-shipped — the user has no way to tell a stale cached build from a successfully updated
-one just by looking.
-
----
-
-## Event-Driven Design Over Polling
-
-Default to push/event-driven mechanisms (WebSockets, SSE, webhooks, pub/sub, filesystem watchers, DB triggers/LISTEN-NOTIFY) over polling loops whenever a component needs to react to state change owned by another component. Polling is cheap to write, but it imposes a constant tax even when nothing changed, and it caps responsiveness at the poll interval — the system is always at least "one interval" late by construction.
-
-- Before adding a `setInterval`/`setTimeout` loop, a `while True: sleep(N)` loop, or a scheduled alarm/cron tick to detect a change, ask whether the producer of that change can instead notify the consumer directly.
-- If a push mechanism is added, keep the underlying data store as the single source of truth — the push channel should carry a lightweight signal ("something changed, go check") rather than being the only path data can travel, so a dropped connection or a missed message never loses state, only adds latency.
-- A slow, infrequent poll (minutes, not seconds) is still the right tool as a **fallback safety net** behind a push mechanism — it bounds the worst case if the socket/webhook is down — but it should not be the primary mechanism once a push path is available.
-- Don't over-apply this: a value that changes only because of direct user action within the same request/response cycle, or a one-off status check the user explicitly triggers, doesn't need an event system built around it. This rule is about recurring background checks for state owned elsewhere.
-
-**Why:** polling that's cheap at small scale becomes the dominant source of lag and wasted work as a system grows, and the interval becomes a hard floor on responsiveness that's easy to forget until someone asks why something feels slow.
-
----
-
-## Logging Format
-
-Always configure the logging format to include **filename and line number** alongside the timestamp, level, and logger name. This is the single highest-value change for debugging — a stack trace tells you what crashed, but the log line tells you what was happening right before it.
-
-**Python**
-```python
-logging.basicConfig(
-    format="%(asctime)s [%(levelname)s] %(name)s (%(filename)s:%(lineno)d): %(message)s"
-)
-```
-
-**Node / TypeScript** (Winston example)
-```typescript
-format: winston.format.printf(({ level, message, timestamp, filename, line }) =>
-  `${timestamp} [${level}] (${filename}:${line}): ${message}`)
-```
-
-**Java** (Logback `logback.xml`)
-```xml
-<pattern>%d{HH:mm:ss} [%-5level] %logger{36} (%file:%line): %msg%n</pattern>
-```
-
-Use the bare filename (`%(filename)s` in Python, `%file` in Logback), not the full path — it keeps lines readable without losing the critical "where" context.
-
----
-
-## Dependency Tracking
-
-When a new third-party package (or package extra) is first imported in a project, verify it is listed in the project's dependency manifest and add it if missing:
-
-- **Python**: `requirements.txt`, `pyproject.toml [project.dependencies]`, or both. Check extras too — `pydantic[email]` and `pydantic` are not the same entry.
-- **Node**: `package.json` `dependencies` (runtime) or `devDependencies` (tooling/test-only). Do not add runtime packages under `devDependencies`.
-- **Dev-only packages**: keep in a separate manifest (`requirements-dev.txt`, `devDependencies`) so they do not bloat production installs.
-
-**Scheduled advisory scans, not just on-change ones.** Run a locked-dependency audit
-(`uv audit --locked`, `npm audit`, etc.) on a recurring schedule in addition to any
-change-triggered run — a new advisory can be published against a dependency nobody
-touched. When triaging results:
-
-- Record whether each finding is reachable from a runtime path or only from dev/tooling
-  code — a vulnerable formatter used only at commit time is not the same risk as a
-  vulnerable TLS library in the request path.
-- Distinguish a scanner failure (tool crashed, couldn't reach the advisory feed, hit a
-  rate limit) from a clean "no advisories found" result. A CI job that treats both as
-  "pass" hides outages in the audit tooling itself, not just in the dependencies.
-- Any advisory deliberately left unresolved (no compatible fix yet, low reachability,
-  etc.) must be recorded with an owner and a review date — not silently dropped via
-  `allow_failure` with nothing tracking it.
-
-Local path dependencies, vendored packages, and container base images carry the same
-supply-chain risk as registry packages but don't show up in a manifest scan — see
-`INFRASTRUCTURE_STANDARDS.md` § Dependency and Image Provenance for how to track those.
-
----
-
 ## Do Not Cut Corners
 
 When a fix or feature surfaces an existing shortcut — a misleading name, a duplicated
@@ -258,93 +164,28 @@ first real interaction. Verification must occur where the contract is actually e
 
 ---
 
-## Auto-Selected Runtime Values Must Not Silently Diverge
-
-When startup code auto-selects a runtime value instead of using a fixed configured one
-— a free port scan, an available temp directory, an auto-assigned host/interface —
-check whether any *other* subsystem has that same value hardcoded or independently
-configured. If one does, silent auto-selection isn't safe.
-
-The common case is a port fallback: the configured port is busy, so the server moves to
-the next free one and "starts successfully" — while a reverse proxy, an OAuth redirect
-URI, a dev-server proxy target, or docs still point at the original port. The server
-looks healthy; every dependent is now silently talking to the wrong address.
-
-**Why:** the failure looks like success. Nothing errors until a request depending on the
-diverged value fails, and the link between that failure and "the port auto-incremented
-at startup" is non-obvious to trace.
-
-**How to apply:**
-- Before adding auto-selection for a port, host, or path, grep every place that value is
-  referenced (config files, `.env`, external redirect URIs, proxy config, setup docs).
-- If a dependent is fixed and can't itself be auto-derived (e.g. an OAuth redirect URI
-  registered with an external provider), fail fast instead of falling back.
-- If every dependent *can* derive from the same source, do that instead of duplicating
-  the selection logic — read the one bound value at startup, not a second constant.
-
----
-
-## A Timeout Is Not a Time Limit Until You Check the Retry Policy
-
-When you set a short timeout on a network client so a call fails fast (a cache, a rate
-limiter, a health probe, anything with a degrade-gracefully path), check the client
-library's **default retry policy** too, and set it explicitly. Many clients silently retry
-failed calls with backoff, so the real worst case is
-`(retries + 1) × timeout + total backoff`, not `timeout`.
-
-Known offenders: redis-py 6+ (3 retries, exponential backoff, on by default), boto3/botocore
-(3–5 retries by mode), urllib3 `Retry` behind `requests` adapters, the AWS JS SDK v3,
-gRPC service configs, and many HTTP SDKs generated from OpenAPI specs.
-
-**How to apply:**
-- Wherever clients are built (ideally one shared factory), pass the retry policy
-  explicitly, and say in a comment why that policy was chosen.
-- If the caller already handles failure (degrades, refuses, reports "unreachable"), prefer
-  zero or one immediate retry. One retry still absorbs the common blip, a pooled
-  connection dropped by a server restart.
-- Tests that simulate an unreachable dependency should build their client with the same
-  policy production uses, so they exercise production's real failure behaviour. Add one
-  test that asserts the failure comes back within a bound.
-
-**Why:** in JobHuntAssistant, every Redis client set a 1–2 s timeout to fail fast, but
-redis-py's default retries made a single call against a down Redis take ~10 s (measured:
-9.8 s with a 0.2 s timeout). In a real outage that stalls every request through the rate
-limiter, and in tests it added ~2 minutes to the suite. Nothing errored; it was just slow.
-
----
-
 ## File Headers
 
-Every new source file must begin with the copyright/license header for its language. Copy the appropriate template verbatim as the first block of the file — do not paraphrase or abbreviate it.
+Every new source file must begin with the copyright/license header for its language, copied
+verbatim from `Headers/`. Read `Headers/README.md` first: it says which template to use
+(including the proprietary variants) and which files get no header.
 
-| Language                | Template                        |
-|-------------------------|---------------------------------|
-| Python                  | `Headers/FileHeader_Python.txt` |
-| JavaScript / TypeScript | `Headers/FileHeader_JS.txt`     |
-| Java                    | `Headers/FileHeader_Java.txt`   |
-| HTML                    | `Headers/FileHeader_HTML.txt`   |
-| Markdown                | `Headers/FileHeader.MD.txt`     |
+---
 
-AI prompt files (`.prompt`) get no header: their whole text is sent to the model as the
-instruction, so a copyright block would only add noise to it. JSON files get none either, because
-JSON has no comment syntax. To add headers to every file in an existing project at once, give an
-agent the instructions in `Headers/FileHeader_Prompt.txt`.
+## Read These When the Task Calls for It
 
-The default templates above don't contain the license terms themselves. They carry
-`SPDX-License-Identifier: PolyForm-Strict-1.0.0` and point to the project's root `LICENSE` file,
-so any project using them **must** have a root `LICENSE` holding a
-`Copyright (c) <year> ZombieTech LLC` line followed by the unmodified PolyForm Strict 1.0.0 text
-(https://polyformproject.org/licenses/strict/1.0.0). Without that file, the header references
-terms that don't exist in the repo. To change a project's license later (e.g. to PolyForm
-Noncommercial), replace `LICENSE` and the SPDX identifier together.
+These rules bind as much as the ones above. Read the file **before** starting matching work.
+Paths are relative to the Dev-Standards folder (`../Dev-Standards/` from a project).
 
-A project that is
-itself a commercial ZombieTech LLC product (sold or operated as a paid product/service, not merely
-used personally) uses the proprietary variants instead — same copyright holder, license terms
-swapped to proprietary/all-rights-reserved: `Headers/FileHeader_Python_Proprietary.txt` and
-`Headers/FileHeader_JS_Proprietary.txt`. A project's `AGENTS.md`/`CLAUDE.md` states explicitly which
-pair applies; do not assume the default. Proprietary projects also ship a root `LICENSE` restating the
-proprietary header's terms (see `BizMan/LICENSE`), so the repo never shows "No license."
+| Before you... | Read |
+|---|---|
+| add or change polling, timers, watchers or push channels | `COMMON_RUNTIME_STANDARDS.md` § Event-Driven Design Over Polling |
+| configure logging | `COMMON_RUNTIME_STANDARDS.md` § Logging Format |
+| auto-select a port, host or path at startup | `COMMON_RUNTIME_STANDARDS.md` § Auto-Selected Runtime Values |
+| set a timeout or retry on a network client | `COMMON_RUNTIME_STANDARDS.md` § A Timeout Is Not a Time Limit |
+| hand over a build to reload or reinstall | `COMMON_RELEASE_STANDARDS.md` § Always Bump the Version |
+| add, import or audit a dependency | `COMMON_RELEASE_STANDARDS.md` § Dependency Tracking |
+| create a source file, or touch license headers | `Headers/README.md` |
 
 ---
 
