@@ -15,8 +15,13 @@ also follow [Database Standards](DATABASE_STANDARDS.md).
 
 ## Style and API Design
 
-- Format with `rustfmt` and use Clippy to catch common mistakes. Fix the cause of
-  a lint where practical. Keep exceptions local and explain why they are needed.
+- **Always run `cargo fmt --all` after editing Rust code, before committing**, and
+  check it in the pre-push gate with `cargo fmt --all -- --check`. Put any style
+  choices in `rustfmt.toml` so every run agrees. If a codebase was never
+  formatted, format all of it once in a commit of its own and list that commit in
+  `.git-blame-ignore-revs`.
+- Use Clippy to catch common mistakes. Fix the cause of a lint where practical.
+  Keep exceptions local and explain why they are needed.
 - Use `snake_case` for modules, functions, and variables, `UpperCamelCase` for
   types, traits, and enum variants, and `SCREAMING_SNAKE_CASE` for constants and
   statics. Use standard conversion names and traits such as `as_ref`,
